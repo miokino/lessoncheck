@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<!-- saved from url=(0220)file:///Users/kinoshitamio/Library/Group%20Containers/group.com.apple.notes/Accounts/3890B619-2FEE-4DBA-A4AD-E8727682A3CB/Media/D7A109AD-6D5B-41F4-B137-32BA3AEBDC41/1_E844D1CE-EF79-4F64-9F9A-1D56D73BB7D4/lessoncheck.html -->
+<html lang="ja"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  
+  <title>レッスン企画入力ツール</title>
+  <style>
+    body { font-family: sans-serif; background:#f7f7f7; padding:24px; line-height:1.4; }
+    label { font-weight:bold; display:block; margin-top:20px; }
+    textarea { width:100%; padding:10px; margin-top:6px; box-sizing:border-box; font-size:14px; min-height:64px; }
+    button { margin-top:24px; padding:12px 20px; font-size:14px; cursor:pointer; }
+
+    .preview-title { font-weight:bold; margin-top:28px; margin-bottom:6px; }
+    .preview-note { font-size:13px; color:#555; margin-bottom:8px; }
+    .result-box { background:#fff; padding:16px; border:1px solid #ccc; white-space:pre-wrap; }
+
+    .auto-title { font-weight:bold; margin-top:8px; margin-bottom:4px; }
+    .check-box {
+      padding:12px 14px;
+      border:1px solid #ddd;
+      background:#fff;
+      font-size:13px;
+      white-space:pre-wrap;
+      margin-top:0;
+      margin-bottom:10px;
+    }
+    .warn { border-color:#e3b341; }
+    .ok { border-color:#9ad29a; }
+
+    .copy-btn { margin-top:0; }
+  </style>
+</head>
+<body>
+
+<label>一人参加の目安を説明してください。</label>
+<textarea id="solo"></textarea>
+
+<label>準備物を記載してください。</label>
+<textarea id="materials"></textarea>
+
+<label>レッスンの概要を説明してください。</label>
+<textarea id="overview"></textarea>
+
+<label>レッスンの狙いを説明してください。</label>
+<textarea id="aim"></textarea>
+
+<label>こどもたちがレッスン中に笑顔になれるポイントを説明してください。</label>
+<textarea id="smile"></textarea>
+
+<label>レッスン後のこどもたちの変化を説明してください。</label>
+<textarea id="change"></textarea>
+
+<button onclick="generate()">確認する</button>
+
+<div class="preview-title">レッスン掲載イメージ</div>
+<div class="preview-note">
+この内容は、レッスンカレンダーにそのまま掲載されます。です・ます調の丁寧な文章でご記載ください。
+</div>
+<div class="result-box" id="pointBox"></div>
+
+<div class="auto-title">自動チェック</div>
+<div id="politeCheck" class="check-box ok">
+  <div id="politeCheckBody"></div>
+</div>
+
+<button class="copy-btn" onclick="copyPoints()">企画書をコピー</button>
+
+<script>
+function ensurePeriod(text) {
+  if (!text) return "";
+  const t = text.trim();
+  if (!t) return "";
+  if (/[。．！？!?]$/.test(t)) return t;
+  return t + "。";
+}
+
+function autoBreak(text) {
+  const parts = text.split(/(?<=。)/).map(s => s.trim()).filter(Boolean);
+  return parts.length > 1 ? parts.join("\n") : text;
+}
+
+function formatText(text) {
+  return autoBreak(ensurePeriod(text));
+}
+
+function formatNoPeriod(text) {
+  return text.replace(/\r\n/g, "\n").split("\n").map(t => t.trim()).filter(Boolean).join("\n");
+}
+
+function endsWithPolite(text) {
+  const t = text.replace(/[。．!?！？]+$/, "");
+  return ["です", "ます", "しょう", "ですよ", "ますよ"].some(e => t.endsWith(e));
+}
+
+function generate() {
+  const values = {
+    solo: solo.value.trim(),
+    materials: materials.value.trim(),
+    overview: overview.value.trim(),
+    aim: aim.value.trim(),
+    smile: smile.value.trim(),
+    change: change.value.trim()
+  };
+
+  const requiredFields = [
+    { key: "一人参加の目安", value: values.solo },
+    { key: "準備物", value: values.materials },
+    { key: "レッスン概要", value: values.overview },
+    { key: "レッスンの狙い", value: values.aim },
+    { key: "笑顔になれるポイント", value: values.smile },
+    { key: "レッスン後の変化", value: values.change }
+  ];
+
+  const missing = requiredFields.filter(f => !f.value).map(f => f.key);
+
+  const politeTargets = [
+    { key: "レッスン概要", value: values.overview },
+    { key: "レッスンの狙い", value: values.aim },
+    { key: "笑顔になれるポイント", value: values.smile },
+    { key: "レッスン後の変化", value: values.change }
+  ];
+
+  const politeNG = politeTargets.filter(f => !endsWithPolite(f.value)).map(f => f.key);
+
+  const preview =
+    "【ひとり参加の目安】\n" + formatText(values.solo) + "\n\n" +
+    "【準備物】\n" + formatNoPeriod(values.materials) + "\n\n" +
+    "【レッスン概要】\n" + formatText(values.overview) + "\n\n" +
+    "【レッスンのポイント】\n" +
+    [values.aim, values.smile, values.change].map(formatText).join("\n");
+
+  pointBox.textContent = preview;
+
+  let messages = [];
+
+  if (missing.length) {
+    messages.push(
+      "未入力の項目があります。\n・" + missing.join("\n・")
+    );
+  }
+
+  if (politeNG.length) {
+    messages.push(
+      "以下の項目について、文末が敬語になっていない可能性があります。\n内容をご確認の上、必要に応じて修正をお願いいたします。\n・" +
+      politeNG.join("\n・")
+    );
+  }
+
+  if (messages.length === 0) {
+    politeCheck.className = "check-box ok";
+    politeCheckBody.textContent =
+      "ご入力ありがとうございます。\n" +
+      "念のため、最後にレッスン掲載イメージをご確認ください。\n" +
+      "問題がなければ、以下の「企画書をコピー」ボタンを押し、" +
+      "レッスン申請画面の「レッスン企画書」欄に内容を貼り付けてください。";
+  } else {
+    politeCheck.className = "check-box warn";
+    politeCheckBody.textContent = messages.join("\n\n");
+  }
+}
+
+function copyPoints() {
+  navigator.clipboard.writeText(pointBox.textContent)
+    .then(() => alert("企画書をコピーしました"));
+}
+</script>
+
+
+
+</body></html>
